@@ -1,4 +1,5 @@
 CREATE DATABASE pluma;
+
 USE pluma;
 
 CREATE TABLE empresa (
@@ -76,6 +77,9 @@ INSERT INTO usina (nome, dtCadastro, cidade, estado, logradouro, fkEmpresa) VALU
 ('UVS Termoverde Caieiras', NOW(), 'Caieiras', 'SP', 'Via de Acesso Norte, Km 33 Rodovia dos Bandeirantes – Bairro Calcárea, Caieiras', 3),
 ('Usina Bandeirantes', NOW(), 'São Paulo', 'SP', 'Rua Mogeiro, 1.580 – Vila Perus', 4),
 ('Usina Cocal', NOW(), 'Narandiba', 'SP', 'Estrada Municipal Narandiba – Fazenda Mosquito', 5);
+
+INSERT INTO usina (nome, dtCadastro, cidade, estado, logradouro, fkEmpresa) VALUES 
+('Xhop',  NOW(), 'São s', 'SS', 'Estr.da, 23325 - Cidaddanta Bárbara', 1);
 
 INSERT INTO sensor (localInstalacao, ativo, dtInstalacao, numeroSerie, fkUsina) VALUES 
 ('Armazenamento', 1, '2026-09-30', 'MQ2-SP01', 1),
@@ -234,7 +238,7 @@ INNER JOIN usina ON empresa.id = usina.fkEmpresa
 WHERE usina.estado = 'SP';
 
 
--- Selects - Dashboard 
+-- Selects - Dashboard Antiga
 
 -- Historico de medições
 SELECT * FROM medicao 
@@ -262,3 +266,74 @@ WHERE vazamento.dataInicio >= '2026-10-01'
 AND vazamento.dataInicio < '2026-11-01'
 GROUP BY sensor.localInstalacao
 ORDER BY Total DESC;
+
+
+-- VIEWS - DASHBOARD ATUALIZADA
+
+USE pluma;
+
+-- Lista de sensores com vazamento
+ALTER VIEW vwListaVazamentos AS
+	SELECT s.localInstalacao, m.indiceGas,
+    CASE 
+		WHEN m.indiceGas <= 2000 THEN 'Leve'
+        WHEN m.indiceGas <= 5000 THEN 'Moderado'
+        ELSE 'Crítico'
+	END AS 'Classificação'
+    FROM sensor s
+    JOIN medicao m ON m.fkSensor = s.id
+    GROUP BY s.localInstalacao;
+
+
+-- SELECT ULTIMOS 7 REGISTROS POR SENSOR
+SELECT
+    s.id AS sensorId,
+    s.localInstalacao AS localSensor,
+    m.indiceGas,
+    DATE_FORMAT(m.dtMedicao, '%H:%i:%s') AS momento_grafico,
+    m.dtMedicao
+FROM medicao m
+JOIN sensor s ON s.id = m.fkSensor
+WHERE s.fkUsina = 1
+    AND (
+        SELECT COUNT(*)
+        FROM medicao m2
+        WHERE m2.fkSensor = m.fkSensor
+            AND m2.dtMedicao > m.dtMedicao
+    ) < 7
+ORDER BY
+    s.id,
+    m.dtMedicao ASC;
+
+-- SELECT ULTIMO REGISTRO DE CADA SENSOR
+SELECT
+    s.id AS sensorId,
+    s.localInstalacao AS localSensor,
+    m.indiceGas,
+    DATE_FORMAT(m.dtMedicao, '%H:%i:%s') AS momento_grafico,
+    m.dtMedicao
+FROM sensor s
+JOIN medicao m ON m.fkSensor = s.id
+WHERE s.fkUsina = 1
+    AND m.dtMedicao = (
+        SELECT MAX(m2.dtMedicao)
+        FROM medicao m2
+        WHERE m2.fkSensor = s.id
+    )
+ORDER BY s.id;
+
+-- SELECT KPI (vazamentos por status)
+CREATE VIEW vwVazamentosKpi AS
+	SELECT
+		s.fkUsina idUsina,
+		COUNT(CASE WHEN m.indiceGas <= 2000 THEN 1 END) AS qtdLeve,
+		COUNT(CASE WHEN m.indiceGas <= 5000 THEN 1 END) AS qtdModerado,
+		COUNT(CASE WHEN m.indiceGas > 5000 THEN 1 END) AS qtdCritico
+	FROM sensor s
+	JOIN medicao m ON m.fkSensor = s.id
+	WHERE m.dtMedicao = (
+			SELECT MAX(m2.dtMedicao)
+			FROM medicao m2
+			WHERE m2.fkSensor = s.id
+		)
+	GROUP BY s.fkUsina;

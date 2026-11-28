@@ -32,6 +32,7 @@ FROM empresa
 INNER JOIN usina ON empresa.id = usina.fkEmpresa
 WHERE usina.estado = 'SP';
 
+
 USE pluma;
 -- Selects - Dashboard 
 
