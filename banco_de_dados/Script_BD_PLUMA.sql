@@ -337,3 +337,17 @@ CREATE VIEW vwVazamentosKpi AS
 			WHERE m2.fkSensor = s.id
 		)
 	GROUP BY s.fkUsina;
+
+-- VIEW HISTORICO DE VAZAMENTOS
+CREATE VIEW vwHistoricoVazamentos AS
+SELECT
+    u.id AS idUsina,
+    u.nome AS usina,
+    s.localInstalacao AS local,
+    v.vazamentoTotal AS vazamento,
+    CONCAT(TIMESTAMPDIFF(HOUR, v.dataInicio, v.dataFim), 'h') AS duracao,
+    DATE_FORMAT(v.datafim, '%d/%m/%Y %H:%i')    AS data,
+    v.dataFim AS dataFim
+FROM vazamento v
+JOIN sensor s ON s.id = v.fkSensor
+JOIN usina  u ON u.id = s.fkUsina;
