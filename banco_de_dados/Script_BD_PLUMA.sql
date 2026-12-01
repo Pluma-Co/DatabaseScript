@@ -70,6 +70,8 @@ INSERT INTO empresa (razaoSocial, cnpj, codEmpresa, dtCadastro) VALUES
 ('Cocal Energia S.A', '14788495000170', 'COEN0005', '2026-09-30');
 
 SELECT * FROM empresa;
+SELECT * FROM medicao ORDER BY id DESC;
+
 
 INSERT INTO usina (nome, dtCadastro, cidade, estado, logradouro, fkEmpresa) VALUES 
 ('Thopen',  NOW(), 'São Paulo', 'SP', 'Estr. de Sapopemba, 23325 - Cidade Satélite Santa Bárbara', 1),
@@ -78,9 +80,7 @@ INSERT INTO usina (nome, dtCadastro, cidade, estado, logradouro, fkEmpresa) VALU
 ('Usina Bandeirantes', NOW(), 'São Paulo', 'SP', 'Rua Mogeiro, 1.580 – Vila Perus', 4),
 ('Usina Cocal', NOW(), 'Narandiba', 'SP', 'Estrada Municipal Narandiba – Fazenda Mosquito', 5);
 
-INSERT INTO usina (nome, dtCadastro, cidade, estado, logradouro, fkEmpresa) VALUES 
-('Xhop',  NOW(), 'São s', 'SS', 'Estr.da, 23325 - Cidaddanta Bárbara', 1);
-
+SELECT * FROM usina;
 INSERT INTO sensor (localInstalacao, ativo, dtInstalacao, numeroSerie, fkUsina) VALUES 
 ('Armazenamento', 1, '2026-09-30', 'MQ2-SP01', 1),
 ('Purificador', 1, '2026-09-30', 'MQ2-SP02', 1),
@@ -273,7 +273,7 @@ ORDER BY Total DESC;
 USE pluma;
 
 -- Lista de sensores com vazamento
-ALTER VIEW vwListaVazamentos AS
+CREATE VIEW vwListaVazamentos AS
 	SELECT s.localInstalacao, m.indiceGas,
     CASE 
 		WHEN m.indiceGas <= 2000 THEN 'Leve'
@@ -314,7 +314,7 @@ SELECT
     m.dtMedicao
 FROM sensor s
 JOIN medicao m ON m.fkSensor = s.id
-WHERE s.fkUsina = 1
+WHERE s.fkUsina = 6
     AND m.dtMedicao = (
         SELECT MAX(m2.dtMedicao)
         FROM medicao m2
@@ -326,9 +326,10 @@ ORDER BY s.id;
 CREATE VIEW vwVazamentosKpi AS
 	SELECT
 		s.fkUsina idUsina,
-		COUNT(CASE WHEN m.indiceGas <= 2000 THEN 1 END) AS qtdLeve,
-		COUNT(CASE WHEN m.indiceGas <= 5000 THEN 1 END) AS qtdModerado,
-		COUNT(CASE WHEN m.indiceGas > 5000 THEN 1 END) AS qtdCritico
+		COUNT(CASE WHEN m.indiceGas >= 500 AND m.indiceGas < 2000 THEN 1 END) AS qtdLeve,
+		COUNT(CASE WHEN m.indiceGas >= 2000 AND m.indiceGas < 5000 THEN 1 END) AS qtdModerado,
+		COUNT(CASE WHEN m.indiceGas >= 5000 THEN 1 END) AS qtdCritico,
+        COUNT(CASE WHEN m.indiceGas < 500 THEN 1 END) AS qtdNormal
 	FROM sensor s
 	JOIN medicao m ON m.fkSensor = s.id
 	WHERE m.dtMedicao = (
@@ -351,3 +352,24 @@ SELECT
 FROM vazamento v
 JOIN sensor s ON s.id = v.fkSensor
 JOIN usina  u ON u.id = s.fkUsina;
+use pluma;
+
+INSERT INTO medicao (indiceGas, dtMedicao, fkSensor)
+VALUES (3000, NOW(), 1),
+(5100,NOW(), 2),
+(7000, NOW(), 3);
+
+use pluma;
+
+CREATE INDEX idx_usina_empresa
+ON usina(fkEmpresa);
+
+CREATE INDEX idx_sensor_usina
+ON sensor(fkUsina);
+
+
+CREATE INDEX idx_medicao_sensor_data
+ON medicao(fkSensor, dtMedicao);
+
+CREATE INDEX idx_vazamento_sensor_data
+ON vazamento(fkSensor, dataInicio);
