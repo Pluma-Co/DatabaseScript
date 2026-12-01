@@ -245,16 +245,21 @@ SELECT * FROM medicao
 ORDER BY dtMedicao DESC;
 
 -- Total de vazamentos
-SELECT COUNT(*) 'Vazamentos Totais'
-FROM vazamento
-WHERE dataInicio >= '2026-10-01'
-AND dataInicio < '2026-11-01';
+SELECT COUNT(*) qtdVazamentos
+FROM vazamento v
+JOIN sensor s ON s.id = v.fkSensor
+WHERE dataInicio >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+AND dataInicio <= NOW();
+
+SELECT * FROM vazamento join sensor ON sensor.id = vazamento.fkSensor;
 
 -- Maior tempo de vazamento
 SELECT MAX(TIMESTAMPDIFF(HOUR, dataInicio, dataFim)) maiorTempoVazamento
 FROM vazamento
-WHERE dataInicio >= '2026-10-01'
-AND dataInicio < '2026-11-01';
+WHERE dataInicio >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+AND dataInicio <= NOW();
+
+SELECT * FROM vazamento;
 
 -- Vazamento Total por Local
 SELECT
@@ -321,7 +326,8 @@ WHERE s.fkUsina = 6
         WHERE m2.fkSensor = s.id
     )
 ORDER BY s.id;
-
+SELECT * FROM vazamento ORDER BY id DESC;
+SELECT * FROM medicao WHERE dtMedicao = '2026-12-01 14:49:08';
 -- SELECT KPI (vazamentos por status)
 CREATE VIEW vwVazamentosKpi AS
 	SELECT
@@ -352,14 +358,13 @@ SELECT
 FROM vazamento v
 JOIN sensor s ON s.id = v.fkSensor
 JOIN usina  u ON u.id = s.fkUsina;
+
 use pluma;
 
 INSERT INTO medicao (indiceGas, dtMedicao, fkSensor)
 VALUES (3000, NOW(), 1),
 (5100,NOW(), 2),
 (7000, NOW(), 3);
-
-use pluma;
 
 CREATE INDEX idx_usina_empresa
 ON usina(fkEmpresa);
