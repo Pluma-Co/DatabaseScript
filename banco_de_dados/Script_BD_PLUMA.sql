@@ -151,6 +151,7 @@ INSERT INTO medicao (indiceGas, dtMedicao, fkSensor) VALUES
 (650,  '2026-10-25 12:00:00', 3),
 (1200, '2026-10-25 13:00:00', 3);
 
+
 -- vazamentos
 INSERT INTO vazamento (vazamentoTotal, dataInicio, dataFim, fkSensor) VALUES
 
@@ -241,15 +242,25 @@ WHERE usina.estado = 'SP';
 -- Selects - Dashboard Antiga
 
 -- Historico de medições
-SELECT * FROM medicao 
+SELECT * FROM medicao
 ORDER BY dtMedicao DESC;
+
+-- Vazamento total ultimos 30 dias
+SELECT 
+    ROUND(SUM(v.vazamentoTotal) / 10000, 2) AS totalVazamento
+FROM vazamento v
+JOIN sensor s ON v.fkSensor = s.id
+WHERE dataInicio >= DATE_SUB(NOW(), INTERVAL 30 DAY) -- DATE(NOW())
+AND dataInicio <= NOW()
+AND s.fkUsina = 1; -- $ { idUsina };
 
 -- Total de vazamentos
 SELECT COUNT(*) qtdVazamentos
 FROM vazamento v
 JOIN sensor s ON s.id = v.fkSensor
 WHERE dataInicio >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-AND dataInicio <= NOW();
+AND dataInicio <= NOW()
+AND s.fkUsina = 1; -- $ { idUsina } ;
 
 SELECT * FROM vazamento join sensor ON sensor.id = vazamento.fkSensor;
 
@@ -261,15 +272,35 @@ AND dataInicio <= NOW();
 
 SELECT * FROM vazamento;
 
+-- Tempo medio de reparo
+SELECT TRUNCATE(AVG(TIMESTAMPDIFF(HOUR, dataInicio, dataFim)), 0) medioReparo
+FROM vazamento
+WHERE dataInicio >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+AND dataInicio <= NOW();
+
+-- Vazamento total por mes
+SELECT 
+    MONTH(v.dataFim) AS mes,
+    SUM(v.vazamentoTotal) / 10000 AS totalVazamento
+FROM vazamento v
+JOIN sensor s ON v.fkSensor = s.id
+WHERE s.fkUsina = 1 -- $ { fkUsina }
+  AND YEAR(v.dataFim) = YEAR(CURDATE())
+GROUP BY MONTH(v.dataFim)
+ORDER BY mes;
+
+
 -- Vazamento Total por Local
 SELECT
 sensor.localInstalacao 'Vazamento por Local',
-SUM(vazamento.vazamentoTotal) Total
+sensor.fkUsina,
+SUM(vazamento.vazamentoTotal) / 10000 Total
 FROM vazamento
 JOIN sensor ON vazamento.fkSensor = sensor.id
-WHERE vazamento.dataInicio >= '2026-10-01'
-AND vazamento.dataInicio < '2026-11-01'
-GROUP BY sensor.localInstalacao
+WHERE vazamento.dataInicio >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+AND vazamento.dataInicio < NOW()
+AND sensor.fkUsina = 1 -- $ { idUsina }
+GROUP BY sensor.localInstalacao, sensor.fkUsina
 ORDER BY Total DESC;
 
 
@@ -319,7 +350,7 @@ SELECT
     m.dtMedicao
 FROM sensor s
 JOIN medicao m ON m.fkSensor = s.id
-WHERE s.fkUsina = 6
+WHERE s.fkUsina = 1
     AND m.dtMedicao = (
         SELECT MAX(m2.dtMedicao)
         FROM medicao m2
